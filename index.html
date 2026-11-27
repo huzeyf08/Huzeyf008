@@ -1,0 +1,205 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>دفتر مدیریت مشتریان</title>
+
+<link href="https://cdn.jsdelivr.net/npm/vazirmatn@33.0.3/Vazirmatn-font-face.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/jalaali-js@1.2.8/dist/jalaali.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+ font-family:Vazirmatn,Tahoma;
+ background:#eef1f5;
+ margin:0;padding:20px;color:#263445
+}
+.container{
+ max-width:1200px;margin:auto;background:white;
+ padding:22px;border-radius:16px;
+ box-shadow:0 5px 25px #0001
+}
+h1{text-align:center;color:#183b63}
+.stats{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+ gap:12px;margin:20px 0
+}
+.stat{
+ background:#eaf2ff;padding:18px;border-radius:12px;
+ text-align:center
+}
+.stat strong{display:block;font-size:23px;color:#174b85}
+input,textarea,button{
+ font-family:inherit;padding:11px;border:1px solid #ccd3dc;
+ border-radius:8px;font-size:14px
+}
+input,textarea{width:100%;margin:5px 0}
+button{cursor:pointer;background:#174b85;color:white;border:0}
+button:hover{opacity:.85}
+.form{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));
+ gap:10px;background:#f7f9fc;padding:15px;border-radius:12px
+}
+.form textarea{grid-column:1/-1}
+.table-wrap{overflow-x:auto;margin-top:20px}
+table{width:100%;border-collapse:collapse;min-width:1100px}
+th,td{padding:12px;border:1px solid #ddd;text-align:center}
+th{background:#183b63;color:white}
+tr:nth-child(even){background:#f4f7fa}
+.search{margin-top:20px}
+.actions{display:flex;gap:5px;justify-content:center}
+.delete{background:#c0392b}
+.edit{background:#16835c}
+.small{font-size:12px}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>📒 دفتر بزرگ مدیریت مشتریان</h1>
+<p style="text-align:center">دفتر ثبت قراردادها و حساب مشتریان</p>
+
+<div class="stats">
+ <div class="stat">تعداد مشتریان<strong id="count">۰</strong></div>
+ <div class="stat">مجموع قراردادها<strong id="total">۰</strong></div>
+ <div class="stat">مجموع دریافتی<strong id="paid">۰</strong></div>
+ <div class="stat">مانده حساب<strong id="remain">۰</strong></div>
+</div>
+
+<h3>➕ ثبت مشتری جدید</h3>
+
+<div class="form">
+ <input id="name" placeholder="نام مشتری">
+ <input id="phone" placeholder="شماره تماس">
+ <input id="amount" type="number" placeholder="مبلغ کل قرارداد (تومان)">
+ <input id="meter" type="number" placeholder="متراژ (متر)">
+ <input id="prepaid" type="number" placeholder="مبلغ پیش پرداخت">
+ <input id="start" type="text" placeholder="تاریخ شروع (مثلاً ۱۴۰۵/۰۹/۱۰)" dir="ltr">
+ <input id="end" type="text" placeholder="تاریخ تحویل (مثلاً ۱۴۰۵/۱۰/۱۰)" dir="ltr">
+ <input id="address" placeholder="آدرس مشتری">
+ <textarea id="note" placeholder="توضیحات و جزئیات قرارداد"></textarea>
+ <button onclick="save()">ذخیره مشتری</button>
+ <button onclick="clearForm()" style="background:#777">پاک کردن فرم</button>
+</div>
+
+<h3>📚 فهرست تمام مشتریان</h3>
+<input class="search" id="search" placeholder="🔍 جستجو بر اساس نام یا شماره تماس..." oninput="render()">
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>ردیف</th>
+<th>نام مشتری</th>
+<th>شماره تماس</th>
+<th>مبلغ کل</th>
+<th>متراژ</th>
+<th>پیش پرداخت</th>
+<th>مانده</th>
+<th>تاریخ شروع</th>
+<th>تاریخ تحویل</th>
+<th>آدرس</th>
+<th>توضیحات</th>
+<th>عملیات</th>
+</tr>
+</thead>
+<tbody id="list"></tbody>
+</table>
+</div>
+
+</div>
+
+<script>
+let customers=JSON.parse(localStorage.getItem("customers")||"[]");
+let editing=-1;
+
+const $=id=>document.getElementById(id);
+const fa=n=>Number(n||0).toLocaleString("fa-IR");
+const money=n=>fa(n)+" تومان";
+
+function save(){
+ let name=$("name").value.trim();
+ if(!name){alert("نام مشتری را وارد کنید");return}
+
+ let amount=Number($("amount").value)||0;
+ let prepaid=Number($("prepaid").value)||0;
+
+ if(prepaid>amount){alert("پیش پرداخت نمی‌تواند بیشتر از مبلغ کل باشد");return}
+
+ let c={
+ name,phone:$("phone").value,
+ amount,meter:$("meter").value,
+ prepaid,
+ start:$("start").value,
+ end:$("end").value,
+ address:$("address").value,
+ note:$("note").value
+ };
+
+ if(editing>=0)customers[editing]=c;
+ else customers.push(c);
+
+ localStorage.setItem("customers",JSON.stringify(customers));
+ clearForm();render();
+}
+
+function clearForm(){
+ ["name","phone","amount","meter","prepaid","start","end","address","note"]
+ .forEach(id=>$(id).value="");
+ editing=-1;
+}
+
+function edit(i){
+ let c=customers[i];
+ ["name","phone","amount","meter","prepaid","start","end","address","note"]
+ .forEach(id=>$(id).value=c[id]||"");
+ editing=i;
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function remove(i){
+ if(confirm("آیا از حذف این مشتری مطمئن هستید؟")){
+ customers.splice(i,1);
+ localStorage.setItem("customers",JSON.stringify(customers));
+ render();
+ }
+}
+
+function render(){
+ let q=$("search").value.toLowerCase();
+ let rows=customers.map((c,i)=>({...c,i}))
+ .filter(c=>c.name.toLowerCase().includes(q)||
+ (c.phone||"").includes(q));
+
+ $("list").innerHTML=rows.map(c=>`
+ <tr>
+ <td>${fa(c.i+1)}</td>
+ <td>${c.name}</td>
+ <td>${c.phone||"-"}</td>
+ <td>${money(c.amount)}</td>
+ <td>${fa(c.meter)} متر</td>
+ <td>${money(c.prepaid)}</td>
+ <td>${money(c.amount-c.prepaid)}</td>
+ <td>${c.start||"-"}</td>
+ <td>${c.end||"-"}</td>
+ <td>${c.address||"-"}</td>
+ <td>${c.note||"-"}</td>
+ <td><div class="actions">
+ <button class="edit" onclick="edit(${c.i})">ویرایش</button>
+ <button class="delete" onclick="remove(${c.i})">حذف</button>
+ </div></td>
+ </tr>`).join("");
+
+ $("count").textContent=fa(customers.length);
+ $("total").textContent=money(customers.reduce((s,c)=>s+c.amount,0));
+ $("paid").textContent=money(customers.reduce((s,c)=>s+c.prepaid,0));
+ $("remain").textContent=money(customers.reduce((s,c)=>s+c.amount-c.prepaid,0));
+}
+
+render();
+</script>
+</body>
+</html>
